@@ -1,0 +1,132 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -448,
+        0
+      ],
+      "id": "b72d6b83-2269-4b81-8081-8780009aaf55",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1x5vb_Q5BK6_ev8qSQlwH0Xcgw6AwMFrb7m1srSpby90/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "0",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -240,
+        0
+      ],
+      "id": "2dad2902-2df9-4b9d-a3ce-2fa3b23c39da",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "jOLPIWz6Grvm1g9F",
+          "name": "altafjazz"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Get all rows from Google Sheets\nconst items = $input.all();\n\n// 2. Filter out completely empty rows (graceful empty-sheet check)\nconst validRows = items.filter(item => {\n  const name = (item.json[\"Student Name\"] || \"\").toString().trim();\n  const topic = (item.json[\"Subject / Topic\"] || \"\").toString().trim();\n  const doubt = (item.json[\"Doubt Description\"] || \"\").toString().trim();\n  return name !== \"\" || topic !== \"\" || doubt !== \"\";\n});\n\n// If the sheet is empty, return [] so the workflow stops and sends NO email\nif (validRows.length === 0) {\n  return [];\n}\n\n// 3. Build a clean, readable HTML email body\nconst rowHtml = validRows.map((item, index) => {\n  const d = item.json;\n  const student = d[\"Student Name\"] || \"N/A\";\n  const topic = d[\"Subject / Topic\"] || \"N/A\";\n  const doubt = d[\"Doubt Description\"] || \"N/A\";\n  const status = d[\"Status\"] || \"Pending\";\n\n  return `\n    <div style=\"margin-bottom: 14px; padding: 12px; border-left: 4px solid #2563eb; background: #f8fafc;\">\n      <p style=\"margin: 0 0 6px;\"><strong>#${index + 1} — ${student}</strong> (${topic})</p>\n      <p style=\"margin: 0 0 6px;\"><strong>Doubt:</strong> ${doubt}</p>\n      <p style=\"margin: 0; color: #475569;\"><strong>Status:</strong> ${status}</p>\n    </div>\n  `;\n}).join(\"\");\n\nconst subject = `Student Doubts Summary (${validRows.length} ${validRows.length === 1 ? \"entry\" : \"entries\"})`;\nconst bodyHtml = `\n  <div style=\"font-family: Arial, sans-serif; color: #1e293b; line-height: 1.5;\">\n    <h2 style=\"margin-bottom: 8px;\">Student Doubts Summary</h2>\n    <p style=\"margin-top: 0;\">Here are the <strong>${validRows.length}</strong> entries currently in the sheet:</p>\n    ${rowHtml}\n    <p style=\"font-size: 12px; color: #64748b; margin-top: 20px;\">Sent automatically by n8n.</p>\n  </div>\n`;\n\n// 4. Output a single item for the Gmail node\nreturn [\n  {\n    json: {\n      subject,\n      bodyHtml,\n      totalCount: validRows.length\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -64,
+        0
+      ],
+      "id": "c9e25ba7-72ee-45ae-8389-275b168ed15f",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "sendTo": "altafjazz@gmail.com",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.bodyHtml }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        160,
+        0
+      ],
+      "id": "590efae2-1ab6-46f4-a5ee-5c0fbe008994",
+      "name": "Send a message",
+      "webhookId": "69cbe0aa-7b8c-4c7d-b356-ffd3a41a3799",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "9pSxRkAfHMcDKP5W",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "24f3ca2e-7959-4223-8ca9-11c58bfbbc74",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5f1e302085817b0e81724f86a09157f1101723c98be78968e96ee1423aca1459"
+  },
+  "nodeGroups": [],
+  "id": "kpdmglc4aTpOp81a",
+  "tags": []
+}
